@@ -6,6 +6,9 @@ import { after, test } from "node:test";
 const calls = [];
 const mine = { id: "sub_mine", customer: "cus_1", status: "active", cancel_at: null, current_period_end: 1800000000,
   metadata: { nickname: "<b>x" }, items: { data: [{ price: { id: "price_exit", unit_amount: 1500 } }] } };
+// A payment for 12 months, made a day ago.
+const year = { id: "pi_mine", customer: "cus_1", status: "succeeded", amount: 12000, created: Math.floor(Date.now() / 1000) - 86400,
+  metadata: { tier: "relay", nickname: "YearRelay" } };
 const routes = {
   "GET /v1/customers/search": () => ({ data: [] }),
   "POST /v1/customers": () => ({ id: "cus_1" }),
@@ -15,6 +18,12 @@ const routes = {
   "GET /v1/subscriptions/sub_mine": () => mine,
   "GET /v1/subscriptions/sub_other": () => ({ ...mine, id: "sub_other", customer: "cus_2" }),
   "POST /v1/subscriptions/sub_mine": () => mine,
+  // Beside it: one that ran out, one that failed, and a payment that was for something else.
+  "GET /v1/payment_intents": () => ({ data: [year, { ...year, id: "pi_old", created: year.created - 400 * 86400 },
+    { ...year, id: "pi_failed", status: "requires_payment_method" }, { ...year, id: "pi_else", metadata: {} }] }),
+  "GET /v1/payment_intents/pi_mine": () => year,
+  "GET /v1/payment_intents/pi_other": () => ({ ...year, id: "pi_other", customer: "cus_2" }),
+  "POST /v1/payment_intents/pi_mine": () => year,
 };
 const fakeStripe = http.createServer(async (req, res) => {
   let body = "";
@@ -30,6 +39,7 @@ Object.assign(process.env, {
   PORT: "0", DB_PATH: ":memory:", BASE_URL: "https://members.example", STRIPE_SECRET_KEY: "sk_test_x",
   STRIPE_API: `http://localhost:${fakeStripe.address().port}`,
   STRIPE_PRICE_BRIDGE: "price_bridge", STRIPE_PRICE_RELAY: "price_relay", STRIPE_PRICE_EXIT: "price_exit",
+  STRIPE_PRICE_BRIDGE_YEAR: "price_bridge_year", STRIPE_PRICE_RELAY_YEAR: "price_relay_year", STRIPE_PRICE_EXIT_YEAR: "price_exit_year",
 });
 const { server } = await import("./server.mjs");
 const app = `http://localhost:${server.address().port}`;
@@ -87,6 +97,19 @@ test("checkout makes one customer per account and sends the tier's price and the
   assert.equal("subscription_data[metadata][nickname]" in bridge, false);
 });
 
+test("12 months paid at once are a single payment, with what the node needs on the payment", async () => {
+  const res = await post("/checkout", { tier: "exit", term: "year", nickname: "YearExit" });
+  assert.equal(res.status, 303);
+  const session = named("POST /v1/checkout/sessions").at(-1).params;
+  assert.equal(session.mode, "payment");
+  assert.equal(session["line_items[0][price]"], "price_exit_year");
+  assert.equal(session["payment_intent_data[metadata][tier]"], "exit");
+  assert.equal(session["payment_intent_data[metadata][nickname]"], "YearExit");
+  assert.equal(session["payment_intent_data[metadata][username]"], "ada");
+  assert.equal("subscription_data[metadata][tier]" in session, false);
+  assert.equal(named("POST /v1/customers").length, 1);
+});
+
 test("the page lists live memberships, with what Stripe holds escaped", async () => {
   const page = await (await get("/?thanks")).text();
   assert.match(page, /Your Memberships/);
@@ -95,16 +118,26 @@ test("the page lists live memberships, with what Stripe holds escaped", async ()
   assert.match(page, /value="&#60;b&#62;x"/);
   assert.doesNotMatch(page, /sub_old/);
   assert.match(page, /Thank you/);
+  // The payment for 12 months of a day ago, and none of the three beside it.
+  assert.match(page, /<strong>Relay<\/strong> · \$120 for 12 months<br><span class="note">Ends /);
+  assert.match(page, /name="membership" value="pi_mine"/);
+  assert.match(page, /value="YearRelay"/);
+  assert.doesNotMatch(page, /pi_old|pi_failed|pi_else/);
+  assert.match(page, /Sponsor an exit for 12 months/);
 });
 
 test("a nickname is saved only on the donor's own membership", async () => {
-  assert.equal((await post("/nickname", { subscription: "sub_other", nickname: "Mine" })).status, 404);
-  assert.equal((await post("/nickname", { subscription: "sub_gone", nickname: "Mine" })).status, 404);
-  assert.equal((await post("/nickname", { subscription: "../customers/cus_2", nickname: "Mine" })).status, 404);
+  assert.equal((await post("/nickname", { membership: "sub_other", nickname: "Mine" })).status, 404);
+  assert.equal((await post("/nickname", { membership: "sub_gone", nickname: "Mine" })).status, 404);
+  assert.equal((await post("/nickname", { membership: "../customers/cus_2", nickname: "Mine" })).status, 404);
   assert.equal(calls.filter((call) => call.name.startsWith("POST /v1/subscriptions")).length, 0);
-  const res = await post("/nickname", { subscription: "sub_mine", nickname: "NewName" });
+  const res = await post("/nickname", { membership: "sub_mine", nickname: "NewName" });
   assert.equal(res.status, 303);
   assert.equal(named("POST /v1/subscriptions/sub_mine")[0].params["metadata[nickname]"], "NewName");
+  // The same for a payment for 12 months.
+  assert.equal((await post("/nickname", { membership: "pi_other", nickname: "Mine" })).status, 404);
+  assert.equal((await post("/nickname", { membership: "pi_mine", nickname: "" })).status, 303);
+  assert.deepEqual(named("POST /v1/payment_intents/pi_mine").map((call) => call.params["metadata[nickname]"]), [""]);
 });
 
 test("billing goes to Stripe's portal for the donor's customer", async () => {

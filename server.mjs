@@ -16,12 +16,13 @@ const BASE_URL = env("BASE_URL").replace(/\/$/, "");
 const STRIPE_KEY = env("STRIPE_SECRET_KEY");
 const STRIPE_API = env("STRIPE_API", "https://api.stripe.com");
 const SITE = "https://www.triplebit.org";
+// `price` is the monthly subscription's price in Stripe, `year` the one-time price for 12 months paid at once.
 const TIERS = [
-  { id: "bridge", name: "Bridge", usd: 5, price: env("STRIPE_PRICE_BRIDGE"),
+  { id: "bridge", name: "Bridge", usd: 5, price: env("STRIPE_PRICE_BRIDGE"), year: env("STRIPE_PRICE_BRIDGE_YEAR"),
     blurb: "An unlisted way into Tor for people whose networks block it." },
-  { id: "relay", name: "Relay", usd: 10, price: env("STRIPE_PRICE_RELAY"),
+  { id: "relay", name: "Relay", usd: 10, price: env("STRIPE_PRICE_RELAY"), year: env("STRIPE_PRICE_RELAY_YEAR"),
     blurb: "A guard or middle relay that carries encrypted traffic inside the Tor network." },
-  { id: "exit", name: "Exit", usd: 15, price: env("STRIPE_PRICE_EXIT"),
+  { id: "exit", name: "Exit", usd: 15, price: env("STRIPE_PRICE_EXIT"), year: env("STRIPE_PRICE_EXIT_YEAR"),
     blurb: "The last hop to the open internet, and the costliest kind of relay to run." },
 ];
 // What Tor accepts as a relay's nickname.
@@ -79,11 +80,40 @@ async function customerOf(user, create) {
 async function membershipsOf(user) {
   const customer = await customerOf(user);
   if (!customer) return [];
-  // shortcut: one page of 100, so a donor's 101st membership is not listed; page through if anyone gets there.
-  const list = await stripe("GET", "subscriptions", { customer, limit: 100 }).catch(orMissing);
+  // shortcut: one page of 100 of each, so a donor's 101st membership is not listed; page through if anyone gets there.
+  const [list, payments] = await Promise.all([
+    stripe("GET", "subscriptions", { customer, limit: 100 }).catch(orMissing),
+    stripe("GET", "payment_intents", { customer, limit: 100 }).catch(orMissing),
+  ]);
   // A customer deleted in Stripe, or one of test mode after the move to live keys.
   if (!list) db.prepare("DELETE FROM customers WHERE sub = ?").run(user.sub);
-  return (list?.data ?? []).filter((s) => s.status !== "canceled" && s.status !== "incomplete_expired");
+  const day = (seconds) => new Date(seconds * 1000).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
+  const monthly = (list?.data ?? []).filter((s) => s.status !== "canceled" && s.status !== "incomplete_expired").map((s) => {
+    const price = s.items.data[0].price;
+    const end = s.cancel_at ?? s.current_period_end ?? s.items.data[0].current_period_end;
+    return {
+      id: s.id, nickname: s.metadata.nickname,
+      tier: TIERS.find((t) => t.price === price.id)?.name ?? "Membership",
+      price: `$${price.unit_amount / 100} per month`,
+      standing: s.cancel_at ? `Ends ${day(end)}` : s.status === "active" || s.status === "trialing" ? `Renews ${day(end)}` : "Payment needed: open Manage billing",
+    };
+  });
+  // shortcut: a refunded payment stays listed until its 12 months are over; take `tier` out of its metadata in Stripe
+  // to drop it, or read the charge's refunds here if that happens often.
+  const yearly = (payments?.data ?? []).filter((p) => p.status === "succeeded" && p.metadata.tier && yearEnd(p) > Date.now() / 1000).map((p) => ({
+    id: p.id, nickname: p.metadata.nickname,
+    tier: TIERS.find((t) => t.id === p.metadata.tier)?.name ?? "Membership",
+    price: `$${p.amount / 100} for 12 months`,
+    standing: `Ends ${day(yearEnd(p))}`,
+  }));
+  return [...monthly, ...yearly];
+}
+
+// When a payment for 12 months runs out: the same day of the month, a year on.
+function yearEnd(payment) {
+  const end = new Date(payment.created * 1000);
+  end.setUTCFullYear(end.getUTCFullYear() + 1);
+  return end / 1000;
 }
 
 function userOf(req) {
@@ -158,23 +188,14 @@ ${main}
 `;
 }
 
-function standing(s) {
-  const end = s.cancel_at ?? s.current_period_end ?? s.items.data[0].current_period_end;
-  const date = new Date(end * 1000).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
-  if (s.cancel_at) return `Ends ${date}`;
-  if (s.status === "active" || s.status === "trialing") return `Renews ${date}`;
-  return "Payment needed: open Manage billing";
-}
-
-function membershipRow(s) {
-  const price = s.items.data[0].price;
-  const tier = TIERS.find((t) => t.price === price.id)?.name ?? "Membership";
+// One of membershipsOf's: a monthly subscription or a payment for 12 months.
+function membershipRow(m) {
   return `  <li>
-    <p><strong>${esc(tier)}</strong> · $${price.unit_amount / 100} per month<br><span class="note">${esc(standing(s))}</span></p>
+    <p><strong>${esc(m.tier)}</strong> · ${esc(m.price)}<br><span class="note">${esc(m.standing)}</span></p>
     <form method="post" action="/nickname">
-      <input type="hidden" name="subscription" value="${esc(s.id)}">
-      <div><label for="nick-${esc(s.id)}">Nickname</label>
-      <input type="text" id="nick-${esc(s.id)}" name="nickname" value="${esc(s.metadata.nickname ?? "")}" maxlength="19" pattern="[A-Za-z0-9]{1,19}" autocomplete="off" spellcheck="false"></div>
+      <input type="hidden" name="membership" value="${esc(m.id)}">
+      <div><label for="nick-${esc(m.id)}">Nickname</label>
+      <input type="text" id="nick-${esc(m.id)}" name="nickname" value="${esc(m.nickname ?? "")}" maxlength="19" pattern="[A-Za-z0-9]{1,19}" autocomplete="off" spellcheck="false"></div>
       <button class="button outline">Save</button>
     </form>
   </li>`;
@@ -212,7 +233,20 @@ ${TIERS.map((t) => `  <form method="post" action="/checkout">
     <button class="button">Sponsor ${t.id === "exit" ? "an" : "a"} ${t.name.toLowerCase()}</button>
   </form>`).join("\n")}
 </div>
-<p class="note">A nickname is 1 to 19 letters and digits. It is public, and we may decline one. You pay on Stripe's checkout page and can cancel at any time.</p>
+<h2 id="year">Or Pay Once for 12 Months</h2>
+<p>One payment covers a node for 12 months. It is not a subscription and does not renew.</p>
+<div class="tiers year">
+${TIERS.map((t) => `  <form method="post" action="/checkout">
+    <input type="hidden" name="tier" value="${t.id}">
+    <input type="hidden" name="term" value="year">
+    <h3>${t.name}</h3>
+    <p><strong class="price">$${t.usd * 12}</strong> for 12 months</p>
+    <label for="nick-year-${t.id}">Nickname <span>(optional)</span></label>
+    <input type="text" id="nick-year-${t.id}" name="nickname" maxlength="19" pattern="[A-Za-z0-9]{1,19}" autocomplete="off" spellcheck="false">
+    <button class="button">Sponsor ${t.id === "exit" ? "an" : "a"} ${t.name.toLowerCase()} for 12 months</button>
+  </form>`).join("\n")}
+</div>
+<p class="note">A nickname is 1 to 19 letters and digits. It is public, and we may decline one. You pay on Stripe's checkout page. A monthly sponsorship can be cancelled at any time.</p>
 <p class="note">Triplebit Corporation is a 501(c)(3) public charity based in Delaware. Your donation may qualify for a tax deduction.</p>`);
 }
 
@@ -262,15 +296,18 @@ async function handle(req, res) {
     const tier = TIERS.find((t) => t.id === form.get("tier"));
     if (!tier) throw new Refusal(400, "There is no such membership.");
     const nickname = nicknameOf(form);
+    // 12 months paid at once are a single payment, which cannot renew, and not a subscription.
+    const year = form.get("term") === "year";
+    // What whoever sets the node up reads in Stripe's dashboard: on the subscription, or on the payment.
+    const metadata = `${year ? "payment_intent_data" : "subscription_data"}[metadata]`;
     const session = await stripe("POST", "checkout/sessions", {
-      mode: "subscription",
+      mode: year ? "payment" : "subscription",
       customer: await customerOf(user, true),
-      "line_items[0][price]": tier.price,
+      "line_items[0][price]": year ? tier.year : tier.price,
       "line_items[0][quantity]": 1,
-      // What whoever sets the node up reads in Stripe's dashboard.
-      "subscription_data[metadata][tier]": tier.id,
-      "subscription_data[metadata][username]": user.name,
-      ...(nickname && { "subscription_data[metadata][nickname]": nickname }),
+      [`${metadata}[tier]`]: tier.id,
+      [`${metadata}[username]`]: user.name,
+      ...(nickname && { [`${metadata}[nickname]`]: nickname }),
       // Ask the card's bank to check the donor whenever the card can do 3D Secure, not only when the bank demands it.
       "payment_method_options[card][request_three_d_secure]": "any",
       success_url: `${BASE_URL}/?thanks`,
@@ -288,15 +325,17 @@ async function handle(req, res) {
 
   if (url.pathname === "/nickname") {
     const nickname = nicknameOf(form);
-    const id = form.get("subscription") ?? "";
+    const id = form.get("membership") ?? "";
+    // A subscription's id, or the id of a payment for 12 months.
+    const path = /^sub_\w+$/.test(id) ? `subscriptions/${id}` : /^pi_\w+$/.test(id) ? `payment_intents/${id}` : "";
     const customer = await customerOf(user);
-    const subscription = customer && /^sub_\w+$/.test(id) && await stripe("GET", `subscriptions/${id}`).catch(orMissing);
+    const membership = customer && path && await stripe("GET", path).catch(orMissing);
     // Only the donor's own: the id comes from the form.
-    if (!subscription || subscription.customer !== customer || subscription.status === "canceled") {
+    if (!membership || membership.customer !== customer || membership.status === "canceled") {
       throw new Refusal(404, "There is no such membership.");
     }
     // Stripe takes an empty value as "remove this key".
-    await stripe("POST", `subscriptions/${id}`, { "metadata[nickname]": nickname });
+    await stripe("POST", path, { "metadata[nickname]": nickname });
     return redirect(res, "/?saved");
   }
 
