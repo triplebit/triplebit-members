@@ -198,7 +198,7 @@ ${memberships.map(membershipRow).join("\n")}
 <form method="post" action="/billing">
   <p><button class="button">Manage billing</button></p>
 </form>
-<p class="note">Cancel a membership, change your card and get your receipts on Stripe's billing page.</p>` : ""}
+<p class="note">Cancel a recurring donation, change your payment method, or get your receipts on Stripe's billing page.</p>` : ""}
 <h2 id="tor">Sponsor a Tor Relay</h2>
 <p>A monthly donation pays for a Tor node that Triplebit runs. You can give yours a nickname, which we set on the node so that it shows on Tor's <a href="https://metrics.torproject.org/rs.html">Relay Search</a>.</p>
 <div class="tiers">
