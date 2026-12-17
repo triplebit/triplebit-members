@@ -80,6 +80,7 @@ test("checkout makes one customer per account and sends the tier's price and the
   const [relay, bridge] = named("POST /v1/checkout/sessions").map((call) => call.params);
   assert.equal(relay.customer, "cus_1");
   assert.equal(relay["line_items[0][price]"], "price_relay");
+  assert.equal(relay["payment_method_options[card][request_three_d_secure]"], "any");
   assert.equal(relay["subscription_data[metadata][nickname]"], "AdaRelay01");
   assert.equal(relay["subscription_data[metadata][username]"], "ada");
   assert.equal(bridge["line_items[0][price]"], "price_bridge");

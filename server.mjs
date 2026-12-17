@@ -270,6 +270,8 @@ async function handle(req, res) {
       "subscription_data[metadata][tier]": tier.id,
       "subscription_data[metadata][username]": user.name,
       ...(nickname && { "subscription_data[metadata][nickname]": nickname }),
+      // Ask the card's bank to check the donor whenever the card can do 3D Secure, not only when the bank demands it.
+      "payment_method_options[card][request_three_d_secure]": "any",
       success_url: `${BASE_URL}/?thanks`,
       cancel_url: `${BASE_URL}/`,
     });
