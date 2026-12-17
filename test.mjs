@@ -48,7 +48,7 @@ test("nobody gets in without the proxy's header", async () => {
 
 test("the page offers the three tiers and makes no customer for a visit", async () => {
   const page = await (await get("/")).text();
-  for (const tier of ["Sponsor a bridge", "Sponsor a relay", "Sponsor an exit"]) assert.match(page, new RegExp(tier));
+  for (const text of ["<h1>Memberships</h1>", "Sponsor a Tor Relay", "Sponsor a bridge", "Sponsor a relay", "Sponsor an exit"]) assert.match(page, new RegExp(text));
   assert.equal(named("POST /v1/customers").length, 0);
 });
 

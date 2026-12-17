@@ -1,8 +1,9 @@
 # Triplebit Memberships
 
-A page where someone with a Triplebit ID takes out and manages a membership, a monthly donation. Today's are the relay
-memberships, each of which pays for a Tor node that Triplebit runs: a bridge for $5 a month, a relay for $10 or an exit
-for $15. They can give the node a nickname, change it later, and cancel or change their card on Stripe's
+The panel where someone with a Triplebit ID takes out and manages their memberships, each a monthly donation. The first
+program in it is "Sponsor a Tor Relay", which pays for a Tor node that Triplebit runs: a bridge for $5 a month, a relay
+for $10 or an exit for $15. Other programs are to follow, and the panel's own words (its title, "Your Memberships") are
+kept general for them. They can give the node a nickname, change it later, and cancel or change their card on Stripe's
 billing page. Setting the node up is done by hand.
 
 It is one file, `server.mjs`, for Node 24 with no dependencies.

@@ -1,5 +1,5 @@
-// Triplebit memberships: monthly Stripe subscriptions. Today's are the relay memberships, each of which pays for a Tor
-// bridge, relay or exit and can give it a nickname.
+// Triplebit memberships: the panel for every monthly Stripe subscription a person has with Triplebit. The first program
+// in it is "Sponsor a Tor Relay": a subscription that pays for a Tor bridge, relay or exit and can give it a nickname.
 // The app has no sign-in of its own. oauth2-proxy stands in front of it and names the person in X-Forwarded-User,
 // with their username and address beside it (README.md), so nothing but that proxy may reach this port.
 import http from "node:http";
@@ -181,7 +181,7 @@ function membershipRow(s) {
 }
 
 const NOTICES = {
-  thanks: ["Thank you", "Your membership is active. We set nodes up by hand, so yours can take a few days to appear on Relay Search."],
+  thanks: ["Thank you", "Your sponsorship is active. We set nodes up by hand, so yours can take a few days to appear on Relay Search."],
   saved: ["Nickname saved", "We rename nodes by hand, so the change can take a few days to appear on Relay Search."],
 };
 
@@ -199,8 +199,8 @@ ${memberships.map(membershipRow).join("\n")}
   <p><button class="button">Manage billing</button></p>
 </form>
 <p class="note">Cancel a membership, change your card and get your receipts on Stripe's billing page.</p>` : ""}
-<h2 id="relay">Relay Memberships</h2>
-<p>A relay membership is a monthly donation that pays for a Tor node that Triplebit runs. You can give yours a nickname, which we set on the node so that it shows on Tor's <a href="https://metrics.torproject.org/rs.html">Relay Search</a>.</p>
+<h2 id="tor">Sponsor a Tor Relay</h2>
+<p>A monthly donation pays for a Tor node that Triplebit runs. You can give yours a nickname, which we set on the node so that it shows on Tor's <a href="https://metrics.torproject.org/rs.html">Relay Search</a>.</p>
 <div class="tiers">
 ${TIERS.map((t) => `  <form method="post" action="/checkout">
     <input type="hidden" name="tier" value="${t.id}">
