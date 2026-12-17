@@ -1,4 +1,5 @@
-// Triplebit sponsorships: a monthly Stripe subscription for a Tor bridge, relay or exit, with an optional nickname.
+// Triplebit memberships: monthly Stripe subscriptions. Today's are the relay memberships, each of which pays for a Tor
+// bridge, relay or exit and can give it a nickname.
 // The app has no sign-in of its own. oauth2-proxy stands in front of it and names the person in X-Forwarded-User,
 // with their username and address beside it (README.md), so nothing but that proxy may reach this port.
 import http from "node:http";
@@ -28,7 +29,7 @@ const NICKNAME = /^[A-Za-z0-9]{1,19}$/;
 
 // Which Stripe customer a Pocket ID account is. Stripe holds the same in each customer's metadata.sub, so this
 // table can be lost; it exists because Stripe's search runs about a minute behind its writes.
-const db = new DatabaseSync(env("DB_PATH", "sponsor.db"));
+const db = new DatabaseSync(env("DB_PATH", "members.db"));
 db.exec("CREATE TABLE IF NOT EXISTS customers (sub TEXT PRIMARY KEY, customer TEXT NOT NULL) STRICT");
 
 // A response that is the visitor's doing, shown to them as it is.
@@ -69,16 +70,16 @@ async function customerOf(user, create) {
   // The key makes two first checkouts at once, or one right after the table was lost, get the same customer.
   // With the account's address on the customer, Checkout shows it filled in and asks for none.
   if (!id && create) {
-    id = (await stripe("POST", "customers", { "metadata[sub]": user.sub, ...(user.email && { email: user.email }) }, `sponsor-customer-${user.sub}`)).id;
+    id = (await stripe("POST", "customers", { "metadata[sub]": user.sub, ...(user.email && { email: user.email }) }, `members-customer-${user.sub}`)).id;
   }
   if (id) db.prepare("INSERT OR REPLACE INTO customers VALUES (?, ?)").run(user.sub, id);
   return id;
 }
 
-async function sponsorshipsOf(user) {
+async function membershipsOf(user) {
   const customer = await customerOf(user);
   if (!customer) return [];
-  // shortcut: one page of 100, so a donor's 101st sponsorship is not listed; page through if anyone gets there.
+  // shortcut: one page of 100, so a donor's 101st membership is not listed; page through if anyone gets there.
   const list = await stripe("GET", "subscriptions", { customer, limit: 100 }).catch(orMissing);
   // A customer deleted in Stripe, or one of test mode after the move to live keys.
   if (!list) db.prepare("DELETE FROM customers WHERE sub = ?").run(user.sub);
@@ -114,7 +115,7 @@ function layout(title, subtitle, main) {
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="/public/triplebit-logo-square.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/site.css">
-<link rel="stylesheet" href="/assets/sponsor.css">
+<link rel="stylesheet" href="/assets/members.css">
 </head>
 <body>
 <header class="band">
@@ -146,7 +147,7 @@ ${main}
           <li><a href="${SITE}/bridges/">Tor Bridges</a></li>
           <li><a href="${SITE}/donate/">Donate</a></li>
           <li><a href="${SITE}/privacy/">Privacy Notice</a></li>
-          <li><a href="https://github.com/triplebit/triplebit-sponsor">Source Code</a></li>
+          <li><a href="https://github.com/triplebit/triplebit-members">Source Code</a></li>
         </ul>
       </div>
     </nav>
@@ -165,9 +166,9 @@ function standing(s) {
   return "Payment needed: open Manage billing";
 }
 
-function sponsorshipRow(s) {
+function membershipRow(s) {
   const price = s.items.data[0].price;
-  const tier = TIERS.find((t) => t.price === price.id)?.name ?? "Sponsorship";
+  const tier = TIERS.find((t) => t.price === price.id)?.name ?? "Membership";
   return `  <li>
     <p><strong>${esc(tier)}</strong> · $${price.unit_amount / 100} per month<br><span class="note">${esc(standing(s))}</span></p>
     <form method="post" action="/nickname">
@@ -180,26 +181,26 @@ function sponsorshipRow(s) {
 }
 
 const NOTICES = {
-  thanks: ["Thank you", "Your sponsorship is active. We set nodes up by hand, so yours can take a few days to appear on Relay Search."],
+  thanks: ["Thank you", "Your membership is active. We set nodes up by hand, so yours can take a few days to appear on Relay Search."],
   saved: ["Nickname saved", "We rename nodes by hand, so the change can take a few days to appear on Relay Search."],
 };
 
-function home(user, sponsorships, query) {
+function home(user, memberships, query) {
   const notice = NOTICES[[...query.keys()][0]];
-  return layout("Sponsor a Tor Node", `Signed in as ${user.name}`, `${notice ? `<blockquote class="alert" role="status">
+  return layout("Memberships", `Signed in as ${user.name}`, `${notice ? `<blockquote class="alert" role="status">
   <p class="alert-title">${notice[0]}</p>
   <p>${notice[1]}</p>
 </blockquote>` : ""}
-${sponsorships.length ? `<h2 id="yours">Your Sponsorships</h2>
-<ul class="sponsorships">
-${sponsorships.map(sponsorshipRow).join("\n")}
+${memberships.length ? `<h2 id="yours">Your Memberships</h2>
+<ul class="memberships">
+${memberships.map(membershipRow).join("\n")}
 </ul>
 <form method="post" action="/billing">
   <p><button class="button">Manage billing</button></p>
 </form>
-<p class="note">Cancel a sponsorship, change your card and get your receipts on Stripe's billing page.</p>` : ""}
-<h2 id="sponsor">${sponsorships.length ? "Sponsor Another Node" : "Choose a Node"}</h2>
-<p>A monthly donation pays for a Tor node that Triplebit runs. You can give yours a nickname, which we set on the node so that it shows on Tor's <a href="https://metrics.torproject.org/rs.html">Relay Search</a>.</p>
+<p class="note">Cancel a membership, change your card and get your receipts on Stripe's billing page.</p>` : ""}
+<h2 id="relay">Relay Memberships</h2>
+<p>A relay membership is a monthly donation that pays for a Tor node that Triplebit runs. You can give yours a nickname, which we set on the node so that it shows on Tor's <a href="https://metrics.torproject.org/rs.html">Relay Search</a>.</p>
 <div class="tiers">
 ${TIERS.map((t) => `  <form method="post" action="/checkout">
     <input type="hidden" name="tier" value="${t.id}">
@@ -251,7 +252,7 @@ async function handle(req, res) {
   if (file) return res.writeHead(200, { "content-type": file.type, "cache-control": "public, max-age=3600" }).end(file.body);
 
   const user = userOf(req);
-  if (req.method === "GET" && url.pathname === "/") return html(res, 200, home(user, await sponsorshipsOf(user), url.searchParams));
+  if (req.method === "GET" && url.pathname === "/") return html(res, 200, home(user, await membershipsOf(user), url.searchParams));
   if (req.method !== "POST") throw new Refusal(404, "There is no such page.");
   // The session cookie is oauth2-proxy's and SameSite=Lax; this also refuses a form that another site sent.
   if (req.headers.origin !== BASE_URL) throw new Refusal(403, "That form did not come from this site.");
@@ -259,7 +260,7 @@ async function handle(req, res) {
 
   if (url.pathname === "/checkout") {
     const tier = TIERS.find((t) => t.id === form.get("tier"));
-    if (!tier) throw new Refusal(400, "There is no such sponsorship.");
+    if (!tier) throw new Refusal(400, "There is no such membership.");
     const nickname = nicknameOf(form);
     const session = await stripe("POST", "checkout/sessions", {
       mode: "subscription",
@@ -280,7 +281,7 @@ async function handle(req, res) {
 
   if (url.pathname === "/billing") {
     const customer = await customerOf(user);
-    if (!customer) throw new Refusal(404, "You have no sponsorships yet.");
+    if (!customer) throw new Refusal(404, "You have no memberships yet.");
     const session = await stripe("POST", "billing_portal/sessions", { customer, return_url: `${BASE_URL}/` });
     return redirect(res, session.url);
   }
@@ -292,7 +293,7 @@ async function handle(req, res) {
     const subscription = customer && /^sub_\w+$/.test(id) && await stripe("GET", `subscriptions/${id}`).catch(orMissing);
     // Only the donor's own: the id comes from the form.
     if (!subscription || subscription.customer !== customer || subscription.status === "canceled") {
-      throw new Refusal(404, "There is no such sponsorship.");
+      throw new Refusal(404, "There is no such membership.");
     }
     // Stripe takes an empty value as "remove this key".
     await stripe("POST", `subscriptions/${id}`, { "metadata[nickname]": nickname });
@@ -307,6 +308,6 @@ export const server = http.createServer((req, res) => {
     if (!(error instanceof Refusal)) console.error(error);
     if (res.headersSent) return res.end();
     const [status, message] = error instanceof Refusal ? [error.status, error.message] : [502, "Something went wrong on our side. Nothing was charged; please try again in a minute."];
-    html(res, status, layout("Sorry", `Error ${status}`, `<p>${esc(message)}</p>\n<p><a class="button" href="/">Back to sponsorships</a></p>`));
+    html(res, status, layout("Sorry", `Error ${status}`, `<p>${esc(message)}</p>\n<p><a class="button" href="/">Back to memberships</a></p>`));
   });
 }).listen(env("PORT", "3000"));

@@ -1,7 +1,8 @@
-# Triplebit Sponsorships
+# Triplebit Memberships
 
-A page where someone with a Triplebit ID sponsors a Tor node that Triplebit runs: a bridge for $5 a month, a relay for
-$10 or an exit for $15. They can give the node a nickname, change it later, and cancel or change their card on Stripe's
+A page where someone with a Triplebit ID takes out and manages a membership, a monthly donation. Today's are the relay
+memberships, each of which pays for a Tor node that Triplebit runs: a bridge for $5 a month, a relay for $10 or an exit
+for $15. They can give the node a nickname, change it later, and cancel or change their card on Stripe's
 billing page. Setting the node up is done by hand.
 
 It is one file, `server.mjs`, for Node 24 with no dependencies.
@@ -32,10 +33,10 @@ It is one file, `server.mjs`, for Node 24 with no dependencies.
 
 | Variable | What it is |
 |---|---|
-| `BASE_URL` | The address people open, such as `https://sponsor.triplebit.org`. Forms sent from anywhere else are refused. |
+| `BASE_URL` | The address people open, such as `https://members.triplebit.org`. Forms sent from anywhere else are refused. |
 | `STRIPE_SECRET_KEY` | The restricted key. |
 | `STRIPE_PRICE_BRIDGE`, `STRIPE_PRICE_RELAY`, `STRIPE_PRICE_EXIT` | The three price IDs. |
-| `DB_PATH` | The SQLite file. `sponsor.db` here, `/data/sponsor.db` in the image: put `/data` on a volume. |
+| `DB_PATH` | The SQLite file. `members.db` here, `/data/members.db` in the image: put `/data` on a volume. |
 | `PORT` | 3000 unless set. |
 | `DEV_USER` | For running it on your own machine only: who to be when no proxy is in front. |
 
@@ -60,9 +61,9 @@ that every service shares:
 ```yaml
 upstreamConfig:
   upstreams:
-    - id: sponsor
+    - id: members
       path: /
-      uri: http://sponsor:3000
+      uri: http://members:3000
 injectRequestHeaders:
   - name: X-Forwarded-User
     values:
@@ -91,7 +92,7 @@ Three things differ from a service for staff:
 `static/assets/site.css`, the fonts beside it and the logos in `static/public/` are copies from the website
 (triplebit.org: `docs/assets/site.css`, `docs/public/`, and the Montserrat files its build writes to `assets/fonts/`).
 The header and footer in `server.mjs` follow its `docs/_includes/base.njk`. Like the website and Larvatus, they are
-kept in step by hand. The app's own styles are in `static/assets/sponsor.css`.
+kept in step by hand. The app's own styles are in `static/assets/members.css`.
 
 ## License
 

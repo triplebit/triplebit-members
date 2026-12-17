@@ -27,7 +27,7 @@ const fakeStripe = http.createServer(async (req, res) => {
 }).listen(0);
 
 Object.assign(process.env, {
-  PORT: "0", DB_PATH: ":memory:", BASE_URL: "https://sponsor.example", STRIPE_SECRET_KEY: "sk_test_x",
+  PORT: "0", DB_PATH: ":memory:", BASE_URL: "https://members.example", STRIPE_SECRET_KEY: "sk_test_x",
   STRIPE_API: `http://localhost:${fakeStripe.address().port}`,
   STRIPE_PRICE_BRIDGE: "price_bridge", STRIPE_PRICE_RELAY: "price_relay", STRIPE_PRICE_EXIT: "price_exit",
 });
@@ -37,7 +37,7 @@ after(() => { server.close(); fakeStripe.close(); });
 
 const signedIn = { "x-forwarded-user": "0b6c7c1e-sub", "x-forwarded-preferred-username": "ada", "x-forwarded-email": "ada@example.org" };
 const get = (path, headers = signedIn) => fetch(app + path, { headers });
-const post = (path, form, headers = { ...signedIn, origin: "https://sponsor.example" }) =>
+const post = (path, form, headers = { ...signedIn, origin: "https://members.example" }) =>
   fetch(app + path, { method: "POST", headers, body: new URLSearchParams(form), redirect: "manual" });
 const named = (name) => calls.filter((call) => call.name === name);
 
@@ -75,7 +75,7 @@ test("checkout makes one customer per account and sends the tier's price and the
   const [customer, second] = named("POST /v1/customers");
   assert.equal(customer.params["metadata[sub]"], "0b6c7c1e-sub");
   assert.equal(customer.params.email, "ada@example.org");
-  assert.equal(customer.key, "sponsor-customer-0b6c7c1e-sub");
+  assert.equal(customer.key, "members-customer-0b6c7c1e-sub");
   assert.equal(second, undefined);
   const [relay, bridge] = named("POST /v1/checkout/sessions").map((call) => call.params);
   assert.equal(relay.customer, "cus_1");
@@ -87,9 +87,9 @@ test("checkout makes one customer per account and sends the tier's price and the
   assert.equal("subscription_data[metadata][nickname]" in bridge, false);
 });
 
-test("the page lists live sponsorships, with what Stripe holds escaped", async () => {
+test("the page lists live memberships, with what Stripe holds escaped", async () => {
   const page = await (await get("/?thanks")).text();
-  assert.match(page, /Your Sponsorships/);
+  assert.match(page, /Your Memberships/);
   assert.match(page, /<strong>Exit<\/strong> · \$15 per month/);
   assert.match(page, /Renews Jan 15, 2027/);
   assert.match(page, /value="&#60;b&#62;x"/);
@@ -97,7 +97,7 @@ test("the page lists live sponsorships, with what Stripe holds escaped", async (
   assert.match(page, /Thank you/);
 });
 
-test("a nickname is saved only on the donor's own sponsorship", async () => {
+test("a nickname is saved only on the donor's own membership", async () => {
   assert.equal((await post("/nickname", { subscription: "sub_other", nickname: "Mine" })).status, 404);
   assert.equal((await post("/nickname", { subscription: "sub_gone", nickname: "Mine" })).status, 404);
   assert.equal((await post("/nickname", { subscription: "../customers/cus_2", nickname: "Mine" })).status, 404);

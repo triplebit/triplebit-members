@@ -1,4 +1,4 @@
-/* The sponsorship app's own parts, on the tokens of site.css (copied from triplebit.org; see README.md). */
+/* The membership app's own parts, on the tokens of site.css (copied from triplebit.org; see README.md). */
 button.button { border: 0; font: inherit; font-weight: 600; cursor: pointer; }
 label { display: block; margin-bottom: 4px; font-size: .88rem; font-weight: 600; }
 label span { color: var(--muted); font-weight: 400; }
@@ -9,11 +9,11 @@ input[type=text] { width: 100%; padding: 10px 12px; border: 1px solid var(--mute
    takes back the size that button.button above set over the cards' own. */
 .tiers button.button { margin-top: 14px; font-size: .95rem; }
 
-.prose .sponsorships { padding: 0; list-style: none; }
-.prose .sponsorships li { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
-.prose .sponsorships p { margin: 0; }
-.sponsorships form { display: flex; align-items: end; gap: 8px; }
-.sponsorships .button { padding: 10px 18px; }
+.prose .memberships { padding: 0; list-style: none; }
+.prose .memberships li { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.prose .memberships p { margin: 0; }
+.memberships form { display: flex; align-items: end; gap: 8px; }
+.memberships .button { padding: 10px 18px; }
 
 /* site.css packs the footer's columns on phones by --rows, which the website sets per column in a style attribute:
    two rows for the heading and two for each link. Here it is one column of four links, and one more pair of rows
