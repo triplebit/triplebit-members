@@ -233,8 +233,8 @@ ${TIERS.map((t) => `  <form method="post" action="/checkout">
     <button class="button">Sponsor ${t.id === "exit" ? "an" : "a"} ${t.name.toLowerCase()}</button>
   </form>`).join("\n")}
 </div>
-<h2 id="year">Or Pay Once for 12 Months</h2>
-<p>One payment covers a node for 12 months. It is not a subscription and does not renew.</p>
+<h2 id="year">12 Month (Non-Recurring)</h2>
+<p>Sponsor a Tor node for 12 months with a one-time payment, which also includes Monero and other cryptocurrency.</p>
 <div class="tiers year">
 ${TIERS.map((t) => `  <form method="post" action="/checkout">
     <input type="hidden" name="tier" value="${t.id}">
@@ -243,7 +243,7 @@ ${TIERS.map((t) => `  <form method="post" action="/checkout">
     <p><strong class="price">$${t.usd * 12}</strong> for 12 months</p>
     <label for="nick-year-${t.id}">Nickname <span>(optional)</span></label>
     <input type="text" id="nick-year-${t.id}" name="nickname" maxlength="19" pattern="[A-Za-z0-9]{1,19}" autocomplete="off" spellcheck="false">
-    <button class="button">Sponsor ${t.id === "exit" ? "an" : "a"} ${t.name.toLowerCase()} for 12 months</button>
+    <button class="button" aria-label="Sponsor ${t.id === "exit" ? "an" : "a"} ${t.name.toLowerCase()} for 12 months">Sponsor ${t.id === "exit" ? "an" : "a"} ${t.name.toLowerCase()}</button>
   </form>`).join("\n")}
 </div>
 <p class="note">A nickname is 1 to 19 letters and digits. It is public, and we may decline one. You pay on Stripe's checkout page. A monthly sponsorship can be cancelled at any time.</p>
