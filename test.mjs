@@ -55,6 +55,8 @@ test("the page offers the three tiers and makes no customer for a visit", async 
 test("a form from another site is refused", async () => {
   const res = await post("/checkout", { tier: "bridge" }, { ...signedIn, origin: "https://evil.example" });
   assert.equal(res.status, 403);
+  // Under no-referrer a browser sends "Origin: null" with the page's own forms, and they would be refused too.
+  assert.equal((await get("/")).headers.get("referrer-policy"), "same-origin");
 });
 
 test("a nickname Tor would not take is refused before Stripe is asked", async () => {

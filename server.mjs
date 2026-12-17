@@ -225,7 +225,8 @@ function html(res, status, text) {
     "content-type": "text/html; charset=utf-8",
     "cache-control": "no-store",
     "content-security-policy": "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'",
-    "referrer-policy": "no-referrer",
+    // Not no-referrer: under it a browser sends "Origin: null" with this site's own forms, which handle() refuses.
+    "referrer-policy": "same-origin",
     "x-content-type-options": "nosniff",
   }).end(text);
 }
