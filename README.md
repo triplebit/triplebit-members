@@ -9,11 +9,13 @@ It is one file, `server.mjs`, for Node 24 with no dependencies.
 ## How it works
 
 - **Sign-in** is not in the app. [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/) stands in front of it,
-  as `docs/signin.md` in triplebit-infra describes, and names the person in two headers: `X-Forwarded-User` (the `sub`
-  claim) and `X-Forwarded-Preferred-Username`. The app believes those headers, so nothing but oauth2-proxy may reach
-  its port.
+  as `docs/signin.md` in triplebit-infra describes, and names the person in three headers: `X-Forwarded-User` (the
+  `sub` claim), `X-Forwarded-Preferred-Username` and `X-Forwarded-Email`. The app believes those headers, so nothing
+  but oauth2-proxy may reach its port.
 - **Payments** are Stripe subscriptions. Checkout takes the payment, and Stripe's customer portal handles cancelling,
-  cards and receipts. Each account gets one Stripe customer, with the account's `sub` in the customer's metadata.
+  cards and receipts. Each account gets one Stripe customer, with the account's `sub` in the customer's metadata and
+  the account's address as its email, so Checkout asks for none. The address is set when the customer is made and
+  does not follow a later change in Pocket ID.
 - **What the app stores** is one SQLite table saying which Stripe customer an account is. Stripe has the same in the
   customer's metadata and the app looks there when the table has no row, so the table needs no backup.
 - **Nicknames** live in each subscription's metadata in Stripe, beside `tier` and `username`. That is where whoever
@@ -70,11 +72,17 @@ injectRequestHeaders:
     values:
       - claimSource:
           claim: preferred_username
+  - name: X-Forwarded-Email
+    values:
+      - claimSource:
+          claim: email
 ```
 
-Two things differ from a service for staff:
+Three things differ from a service for staff:
 
 - Anyone with a Triplebit ID may sign in, so the provider has no `allowedGroups`.
+- The provider has no `userIDClaim: sub`. With that line oauth2-proxy's `email` is the `sub` and not the address.
+  `user` is the `sub` either way.
 - "Sign out" sends people to `https://www.triplebit.org/`, which oauth2-proxy allows only with
   `--whitelist-domain=www.triplebit.org`. Without it they land on this page again, signed in again.
 

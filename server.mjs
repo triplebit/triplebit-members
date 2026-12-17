@@ -1,6 +1,6 @@
 // Triplebit sponsorships: a monthly Stripe subscription for a Tor bridge, relay or exit, with an optional nickname.
-// The app has no sign-in of its own. oauth2-proxy stands in front of it and names the person in X-Forwarded-User
-// (README.md), so nothing but that proxy may reach this port.
+// The app has no sign-in of its own. oauth2-proxy stands in front of it and names the person in X-Forwarded-User,
+// with their username and address beside it (README.md), so nothing but that proxy may reach this port.
 import http from "node:http";
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
@@ -67,7 +67,10 @@ async function customerOf(user, create) {
   const found = await stripe("GET", "customers/search", { query: `metadata['sub']:'${user.sub}'`, limit: 1 });
   let id = found.data[0]?.id;
   // The key makes two first checkouts at once, or one right after the table was lost, get the same customer.
-  if (!id && create) id = (await stripe("POST", "customers", { "metadata[sub]": user.sub }, `sponsor-customer-${user.sub}`)).id;
+  // With the account's address on the customer, Checkout shows it filled in and asks for none.
+  if (!id && create) {
+    id = (await stripe("POST", "customers", { "metadata[sub]": user.sub, ...(user.email && { email: user.email }) }, `sponsor-customer-${user.sub}`)).id;
+  }
   if (id) db.prepare("INSERT OR REPLACE INTO customers VALUES (?, ?)").run(user.sub, id);
   return id;
 }
@@ -86,7 +89,7 @@ function userOf(req) {
   const sub = req.headers["x-forwarded-user"] ?? process.env.DEV_USER ?? "";
   // The sub goes into a Stripe search query and an idempotency key.
   if (!/^[\w-]{1,128}$/.test(sub)) throw new Refusal(401, "Sign in to continue.");
-  return { sub, name: req.headers["x-forwarded-preferred-username"] ?? sub };
+  return { sub, name: req.headers["x-forwarded-preferred-username"] ?? sub, email: req.headers["x-forwarded-email"] };
 }
 
 function nicknameOf(form) {

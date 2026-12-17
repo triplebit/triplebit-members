@@ -35,7 +35,7 @@ const { server } = await import("./server.mjs");
 const app = `http://localhost:${server.address().port}`;
 after(() => { server.close(); fakeStripe.close(); });
 
-const signedIn = { "x-forwarded-user": "0b6c7c1e-sub", "x-forwarded-preferred-username": "ada" };
+const signedIn = { "x-forwarded-user": "0b6c7c1e-sub", "x-forwarded-preferred-username": "ada", "x-forwarded-email": "ada@example.org" };
 const get = (path, headers = signedIn) => fetch(app + path, { headers });
 const post = (path, form, headers = { ...signedIn, origin: "https://sponsor.example" }) =>
   fetch(app + path, { method: "POST", headers, body: new URLSearchParams(form), redirect: "manual" });
@@ -74,6 +74,7 @@ test("checkout makes one customer per account and sends the tier's price and the
   await post("/checkout", { tier: "bridge" });
   const [customer, second] = named("POST /v1/customers");
   assert.equal(customer.params["metadata[sub]"], "0b6c7c1e-sub");
+  assert.equal(customer.params.email, "ada@example.org");
   assert.equal(customer.key, "sponsor-customer-0b6c7c1e-sub");
   assert.equal(second, undefined);
   const [relay, bridge] = named("POST /v1/checkout/sessions").map((call) => call.params);
