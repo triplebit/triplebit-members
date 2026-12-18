@@ -241,7 +241,7 @@ ${TIERS.map((t) => `  <form method="post" action="/checkout">
     <input type="hidden" name="tier" value="${t.id}">
     <input type="hidden" name="term" value="year">
     <h3>${t.name}</h3>
-    <p><strong class="price">$${t.usd * 12}</strong> for 12 months</p>
+    <p><strong class="price">$${t.usd * 12}</strong></p>
     <label for="nick-year-${t.id}">Nickname <span>(optional)</span></label>
     <input type="text" id="nick-year-${t.id}" name="nickname" maxlength="19" pattern="[A-Za-z0-9]{1,19}" autocomplete="off" spellcheck="false">
     <button class="button" aria-label="Sponsor ${t.id === "exit" ? "an" : "a"} ${t.name.toLowerCase()} for 12 months">Sponsor ${t.id === "exit" ? "an" : "a"} ${t.name.toLowerCase()}</button>
