@@ -234,7 +234,8 @@ ${TIERS.map((t) => `  <form method="post" action="/checkout">
   </form>`).join("\n")}
 </div>
 <h2 id="year">12 Month (Non-Recurring)</h2>
-<p>Sponsor a Tor node for 12 months with a one-time payment, which also includes Monero and other cryptocurrency.</p>
+<p>Sponsor a Tor node for 12 months with a one-time payment, which also includes most cryptocurrencies.</p>
+<p>Payment with Monero is not yet supported on this portal, but we hope we can add it soon. In the meantime, if you would like to support our work with Monero and nickname a Tor node please email <a href="mailto:info@triplebit.org">info@triplebit.org</a> with which sponsorship option you would like, and we will send you an invoice link. If you would like to donate any amount without interaction we also have a public Monero address at <a href="https://www.triplebit.org/donate/">triplebit.org/donate</a>.</p>
 <div class="tiers year">
 ${TIERS.map((t) => `  <form method="post" action="/checkout">
     <input type="hidden" name="tier" value="${t.id}">
